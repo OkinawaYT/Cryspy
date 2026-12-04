@@ -245,3 +245,20 @@ def test_cryspy_in_native_seed():
     assert f"seed = {2**32 - 1}" in cin
     cin, _, _ = G.build_cryspy_in({"Cu": 2, "Au": 2}, "RS", 20, 6, 2, 1, 40)
     assert "seed" not in cin
+
+
+def test_ea_fallback_reason_pure():
+    assert G.ea_fallback_reason(2, 6, 3)[0] == "natot<3"
+    assert G.ea_fallback_reason(12, 2, 3)[0] == "n_pop<=2"     # 重複除去後の候補が t_size 以下になり得る
+    assert G.ea_fallback_reason(12, 6, 3) is None
+    assert G.ea_fallback_reason(2, 2, 0) is None               # --ea-min-atoms 0 で無効化
+    # max-atoms による既約化後に 2 原子になる組成
+    nat = sum(G.reduced_counts({"Au": 20, "Cu": 20}, 2))
+    assert G.ea_fallback_reason(nat, 6, 3)[0] == "natot<3"
+
+
+def test_ea_fallback_small_npop(tmp_path):
+    rc, d = run("--composition", "Au2Cu2", "--n", "2", "--seed", "1", "--out", str(tmp_path / "o"),
+                "--calculator", "emt", "--algo", "ea", "--n-pop", "2", "--tot-struc", "4", "--timeout", "120")
+    assert rc == 0, d
+    assert d["params"]["algo_effective"] == "rs" and d["params"]["algo_fallback"] == "ea->rs (n_pop<=2)"

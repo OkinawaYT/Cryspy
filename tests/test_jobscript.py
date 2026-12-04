@@ -93,3 +93,12 @@ def test_run_cryspy_resume_warns_on_mismatch(rc, tmp_path, monkeypatch):
     r = rc.record_version(tmp_path)
     assert r["resumed"] and "1.4.0 -> 1.5.1" in r["warnings"][0]
     assert V.read_provenance(tmp_path)["version"] == "1.4.0"  # 上書きしない
+
+
+def test_cli_jobscript_mail(tmp_path):
+    out = tmp_path / "j.sh"
+    code = "import sys;from anl_cryspy.cli import main;sys.exit(main(sys.argv[1:]))"
+    p = subprocess.run([sys.executable, "-c", code, "jobscript", "--cluster", "systemB", "--mail", "a@example.org", "-o", str(out)],
+                       capture_output=True, text=True)
+    assert p.returncode == 0, p.stderr
+    assert "--mail-user=a@example.org" in out.read_text()

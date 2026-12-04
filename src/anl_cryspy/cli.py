@@ -32,6 +32,7 @@ def main(argv=None):
     if src_dir not in sys.path:
         sys.path.insert(0, src_dir)
     runpy.run_path(os.path.join(src_dir, "main.py"), run_name="__main__")
+    return 0
 
 
 def _generate(argv):
@@ -95,6 +96,8 @@ def _jobscript(argv):
     ap.add_argument("--scheduler", choices=["pbs", "slurm"], help="クラスタ名の代わりに直接指定")
     ap.add_argument("--queue", help="既定: i キュー(slurm=i8cpu, pbs=i2cpu)")
     ap.add_argument("--walltime", default="00:30:00")
+    ap.add_argument("--mail", default=os.environ.get("ANL_CRYSPY_MAIL", J.MAIL),
+                    help="通知先メール(既定: 環境変数 ANL_CRYSPY_MAIL、なければ J.MAIL)")
     ap.add_argument("-o", "--output", help="書き出し先(既定: 標準出力)")
     try:
         ns = ap.parse_args(argv)
@@ -104,9 +107,8 @@ def _jobscript(argv):
     except ValueError as e:
         print(f"error: {e}", file=sys.stderr)
         return 1
-    text = J.render(sched, queue=ns.queue, walltime=ns.walltime)
+    text = J.render(sched, queue=ns.queue, walltime=ns.walltime, mail=ns.mail)
     if ns.output:
-        import os
         import stat
         with open(ns.output, "w") as f:
             f.write(text)

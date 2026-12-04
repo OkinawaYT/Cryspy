@@ -166,6 +166,20 @@ def reduced_counts(comp, max_atoms):
     return counts
 
 
+EA_T_SIZE = 2  # build_cryspy_in が書く t_size。cryspy の _tournament は重複除去後の候補が t_size 以下だと無限ループし得る
+
+
+def ea_fallback_reason(natot: int, n_pop: int, ea_min_atoms: int):
+    """EA を避けるべき理由(なければ None)。natot は既約化後の総原子数。
+    世代1以降のランキングは重複除去後の構造数で決まるため、(a) 原子数が少なく重複が多発する、
+    (b) 1 世代の個体数が t_size 以下で重複除去後の候補が t_size 以下になり得る、場合は RS に落とす。"""
+    if ea_min_atoms > 0 and natot < ea_min_atoms:
+        return f"natot<{ea_min_atoms}", f"EA is unstable for natot={natot} (< --ea-min-atoms {ea_min_atoms})"
+    if ea_min_atoms > 0 and n_pop <= EA_T_SIZE:
+        return f"n_pop<={EA_T_SIZE}", f"EA tournament selection can loop forever with n_pop={n_pop} (<= t_size {EA_T_SIZE})"
+    return None
+
+
 def build_cryspy_in(comp, algo, tot_struc, n_pop, maxgen, workers, max_atoms, seed=None):
     from ase.data import atomic_numbers, covalent_radii
 
@@ -376,9 +390,10 @@ def generate(comp, n, seed, out, dedup_tol, max_atoms, calculator, algo, timeout
     cur_ver = versioning.installed_version(Path(sys.executable))
     algo_req = algo
     natot = sum(reduced_counts(comp, max_atoms))
-    if algo == "EA" and ea_min_atoms > 0 and natot < ea_min_atoms:
-        algo, algo_fallback = "RS", f"ea->rs (natot<{ea_min_atoms})"
-        warnings.append(f"EA is unstable for natot={natot} (< --ea-min-atoms {ea_min_atoms}); fell back to RS")
+    why = ea_fallback_reason(natot, n_pop, ea_min_atoms) if algo == "EA" else None
+    if why:
+        algo, algo_fallback = "RS", f"ea->rs ({why[0]})"
+        warnings.append(f"{why[1]}; fell back to RS")
     cin, species, counts = build_cryspy_in(comp, algo, tot_struc, n_pop, maxgen, workers, max_atoms, seed)
 
     out.mkdir(parents=True, exist_ok=True)
